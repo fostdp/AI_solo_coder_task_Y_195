@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>微反应器液滴生成模拟</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>微反应器液滴生成模拟</h1>
+            <p>Microfluidic Droplet Generation Simulator v2.0</p>
+        </header>
+
+        <div class="main-content">
+            <div class="left-section">
+                <div class="canvas-section">
+                    <canvas id="simulationCanvas" width="800" height="400"></canvas>
+                    <div class="simulation-info">
+                        <div class="info-item">
+                            <span class="label">液滴尺寸:</span>
+                            <span id="dropletSize" class="value">0 μm</span>
+                        </div>
+                        <div class="info-item">
+                            <span class="label">生成频率:</span>
+                            <span id="frequency" class="value">0 Hz</span>
+                        </div>
+                        <div class="info-item">
+                            <span class="label">尺寸CV:</span>
+                            <span id="cvValue" class="value">0%</span>
+                        </div>
+                        <div class="info-item">
+                            <span class="label">当前流型:</span>
+                            <span id="flowRegime" class="value">滴流</span>
+                        </div>
+                        <div class="info-item">
+                            <span class="label">流型置信:</span>
+                            <span id="regimeConfidence" class="value">0%</span>
+                        </div>
+                        <div class="info-item">
+                            <span class="label">液滴数量:</span>
+                            <span id="dropletCount" class="value">0</span>
+                        </div>
+                        <div class="info-item">
+                            <span class="label">模拟时间:</span>
+                            <span id="simTime" class="value">0.0 s</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="charts-section">
+                    <div class="chart-card">
+                        <div class="chart-header">
+                            <h4>液滴尺寸分布</h4>
+                            <button class="chart-refresh-btn" onclick="simulation.refreshSizeDistribution()">
+                                刷新
+                            </button>
+                        </div>
+                        <canvas id="sizeDistributionCanvas" width="390" height="220"></canvas>
+                    </div>
+                    <div class="chart-card">
+                        <div class="chart-header">
+                            <h4>频率-流量曲线</h4>
+                            <span class="chart-hint">拖动流量滑块自动记录</span>
+                        </div>
+                        <canvas id="frequencyCurveCanvas" width="390" height="220"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <div class="right-section">
+                <div class="control-panel">
+                    <div class="control-group">
+                        <h3>流量控制</h3>
+                        <div class="slider-control">
+                            <label>连续相流量 (μL/min)</label>
+                            <input type="range" id="continuousFlow" min="1" max="100" value="20">
+                            <span id="continuousFlowValue">20</span>
+                        </div>
+                        <div class="slider-control">
+                            <label>分散相流量 (μL/min)</label>
+                            <input type="range" id="dispersedFlow" min="1" max="50" value="5">
+                            <span id="dispersedFlowValue">5</span>
+                        </div>
+                    </div>
+
+                    <div class="control-group">
+                        <h3>流体物性</h3>
+                        <div class="slider-control">
+                            <label>连续相粘度 (mPa·s)</label>
+                            <input type="range" id="continuousViscosity" min="0.5" max="10" step="0.1" value="1">
+                            <span id="continuousViscosityValue">1.0</span>
+                        </div>
+                        <div class="slider-control">
+                            <label>分散相粘度 (mPa·s)</label>
+                            <input type="range" id="dispersedViscosity" min="0.5" max="50" step="0.1" value="5">
+                            <span id="dispersedViscosityValue">5.0</span>
+                        </div>
+                        <div class="slider-control">
+                            <label>界面张力 (mN/m)</label>
+                            <input type="range" id="interfacialTension" min="1" max="50" step="0.5" value="20">
+                            <span id="interfacialTensionValue">20.0</span>
+                        </div>
+                    </div>
+
+                    <div class="control-group">
+                        <h3>通道几何</h3>
+                        <div class="slider-control">
+                            <label>主通道宽度 (μm)</label>
+                            <input type="range" id="channelWidth" min="50" max="300" step="10" value="100">
+                            <span id="channelWidthValue">100</span>
+                        </div>
+                        <div class="slider-control">
+                            <label>孔口宽度 (μm)</label>
+                            <input type="range" id="orificeWidth" min="20" max="150" step="5" value="50">
+                            <span id="orificeWidthValue">50</span>
+                        </div>
+                    </div>
+
+                    <div class="button-group">
+                        <button id="startBtn" class="btn primary">开始模拟</button>
+                        <button id="pauseBtn" class="btn secondary">暂停</button>
+                        <button id="resetBtn" class="btn secondary">重置</button>
+                        <button id="saveSnapshotBtn" class="btn success">保存快照</button>
+                        <button id="saveParamsBtn" class="btn info">保存参数</button>
+                    </div>
+
+                    <div class="history-section">
+                        <h3>历史快照</h3>
+                        <div id="snapshotList" class="snapshot-list">
+                            <p class="empty">暂无快照</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="recommendation-section">
+            <div class="recommendation-targets">
+                <h3>🎯 工艺目标设置</h3>
+                <div class="target-controls">
+                    <div class="target-input">
+                        <label>目标液滴尺寸 (μm)</label>
+                        <input type="number" id="targetSizeInput" min="20" max="500" step="1" value="80">
+                    </div>
+                    <div class="target-input">
+                        <label>目标CV ≤ (%)</label>
+                        <input type="number" id="targetCvInput" min="1" max="30" step="0.5" value="3">
+                    </div>
+                    <div class="target-input">
+                        <label>偏好流型</label>
+                        <select id="targetRegimeSelect">
+                            <option value="dripping">滴流 (Dripping)</option>
+                            <option value="jetting">喷射流 (Jetting)</option>
+                            <option value="threading">串流 (Threading)</option>
+                        </select>
+                    </div>
+                    <button class="btn primary" onclick="getRecommendationFromPanel()">
+                        🔍 搜索最优参数
+                    </button>
+                </div>
+            </div>
+            
+            <div id="recommendationPanel" class="recommendation-panel">
+                <div class="recommendation-placeholder">
+                    <p>👆 设置工艺目标后点击"搜索最优参数"获取推荐</p>
+                    <p class="hint">系统将从数千组参数组合中筛选出最匹配的工艺方案</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="droplet-dynamics.js"></script>
+    <script src="charts.js"></script>
+    <script src="simulation.js"></script>
+</body>
+</html>
